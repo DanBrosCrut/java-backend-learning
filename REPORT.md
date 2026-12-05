@@ -197,7 +197,7 @@ springdoc-openapi 3.1.1, JUnit 5 + Mockito + AssertJ.
 - **Тест-план (PR #114, Issue #113):** docs/test-plan.md дополнен разделом «Пользовательские сценарии (Sprint 9)» — UC-01…UC-09 (витрина, кэш, остатки и негативы Remap, проверка до заказа и заказ, тот же сценарий через MCP), каждый кейс с шагами, ожиданием и способом воспроизведения.
 - **Skill интернет-магазин (PR #116, Issue #115):** .opencode/skills/storefront/SKILL.md — агент ведёт сценарий только через MCP-инструменты (config → catalog → availability → validate → order), корзина в контексте агента, запреты (токен, legacy assortment, прямой Remap), happy-path и негативные чек-листы.
 - **Compose (PR #118, Issue #117):** docker-compose.yml + Dockerfile для REST API и MCP — стек поднимается одной командой `docker compose up -d`.
-- **Эксплуатационная документация (этот PR, см. ниже):** docs/operations.md (env, порты, health, типовые сбои, логи) и README дополнен запуском через Compose.
+- **Эксплуатационная документация (PR #120, Issue #119):** docs/operations.md (env, порты, health, типовые сбои, логи) и README дополнен запуском через Compose.
 
 **DoD Sprint 9**
 
