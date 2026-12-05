@@ -1,0 +1,33 @@
+# Demo stack: REST API (8080) + MCP server.
+# Compose reads .env from the repo root for variable interpolation (MOYSKLAD_TOKEN).
+# Start everything with one command: `docker compose up -d`.
+# The MCP server speaks stdio, so connect an agent with `docker compose run --rm mcp`.
+
+services:
+  api:
+    build: ./moysklad-api
+    container_name: moysklad-api
+    ports:
+      - "8080:8080"
+    environment:
+      MOYSKLAD_TOKEN: ${MOYSKLAD_TOKEN:?MOYSKLAD_TOKEN must be set in .env}
+      MOYSKLAD_ORDER_ORGANIZATION_ID: ${MOYSKLAD_ORDER_ORGANIZATION_ID:-}
+      MOYSKLAD_ORDER_AGENT_ID: ${MOYSKLAD_ORDER_AGENT_ID:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  mcp:
+    build: ./mcp-server
+    container_name: moysklad-mcp
+    environment:
+      MOYSKLAD_API_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
