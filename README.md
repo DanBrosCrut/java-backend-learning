@@ -7,12 +7,14 @@
 ```
 java-backend-learning/
 ├── README.md                    ← запуск, env, API
+├── docker-compose.yml           ← демо-стек: API + MCP
 ├── REPORT.md                    ← исторический отчёт (спринты 1–5)
 ├── AGENTS.md                    ← инструкции для AI-агента
 ├── docs/                        ← документация проекта
 │   ├── vision.md                ← видение продукта
 │   ├── backlog.md               ← Product Backlog
 │   ├── test-plan.md             ← план и матрица тестов API
+│   ├── operations.md            ← эксплуатация (env, порты, health, сбои, логи)
 │   ├── sprint-2.md              ← архив: план Sprint 2
 │   ├── agile-scrum.md           ← Agile/Scrum
 │   ├── git-workflow.md          ← Git workflow
@@ -104,6 +106,19 @@ cd moysklad-api
 ./mvnw clean package
 java -jar target/moysklad-api-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
 ```
+
+### Способ 3: Docker Compose (демо-стек)
+
+Из корня репозитория одной командой:
+
+```bash
+docker compose up -d --build
+```
+
+Поднимается REST API на порту `8080` и MCP-сервер по stdio. Compose читает `.env` из корня
+репозитория — обязателен `MOYSKLAD_TOKEN`. Проверка: `curl http://localhost:8080/health` → `ok`.
+MCP-сервер запускается отдельно (`docker compose run --rm mcp`), остановка стека —
+`docker compose down`. Подробности — в [docs/operations.md](docs/operations.md).
 
 ### Профили
 
@@ -394,6 +409,9 @@ ID берутся из МойСклад: организация — `/entity/org
 бизнес-логики: инструменты каталога, остатков и заказов (`get_catalog`, `get_config`,
 `check_availability`, `validate_order`, `create_order`). Запуск и список инструментов —
 в [mcp-server/README.md](mcp-server/README.md).
+
+Альтернативный запуск через Compose — `docker compose run --rm mcp` (подробности в
+[docs/operations.md](docs/operations.md)).
 
 ## Полезные ссылки
 
