@@ -12,5 +12,5 @@ import java.math.BigDecimal;
 public record RemapOrderPositionDto(
         BigDecimal quantity,
         BigDecimal price,
-        RemapMetaDto assortment) {
+        RemapMetaRefDto assortment) {
 }

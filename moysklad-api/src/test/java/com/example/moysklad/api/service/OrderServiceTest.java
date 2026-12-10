@@ -88,15 +88,18 @@ class OrderServiceTest {
         ArgumentCaptor<RemapCustomerOrderDto> captor = ArgumentCaptor.forClass(RemapCustomerOrderDto.class);
         verify(moyskladClient).createCustomerOrder(captor.capture());
         RemapCustomerOrderDto payload = captor.getValue();
-        assertThat(payload.organization().href()).isEqualTo(BASE_URL + "/entity/organization/" + ORGANIZATION_ID);
-        assertThat(payload.organization().type()).isEqualTo("organization");
-        assertThat(payload.agent().href()).isEqualTo(BASE_URL + "/entity/counterparty/" + AGENT_ID);
-        assertThat(payload.agent().type()).isEqualTo("counterparty");
+        assertThat(payload.organization().meta().href())
+                .isEqualTo(BASE_URL + "/entity/organization/" + ORGANIZATION_ID);
+        assertThat(payload.organization().meta().type()).isEqualTo("organization");
+        assertThat(payload.agent().meta().href())
+                .isEqualTo(BASE_URL + "/entity/counterparty/" + AGENT_ID);
+        assertThat(payload.agent().meta().type()).isEqualTo("counterparty");
         assertThat(payload.positions()).singleElement().satisfies(position -> {
             assertThat(position.quantity()).isEqualByComparingTo("2");
             assertThat(position.price()).isEqualByComparingTo("500.00");
-            assertThat(position.assortment().href()).isEqualTo(BASE_URL + "/entity/product/" + PRODUCT_ID);
-            assertThat(position.assortment().type()).isEqualTo("product");
+            assertThat(position.assortment().meta().href())
+                    .isEqualTo(BASE_URL + "/entity/product/" + PRODUCT_ID);
+            assertThat(position.assortment().meta().type()).isEqualTo("product");
         });
     }
 

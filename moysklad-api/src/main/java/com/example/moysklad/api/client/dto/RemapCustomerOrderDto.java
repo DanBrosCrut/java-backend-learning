@@ -10,7 +10,7 @@ import java.util.List;
  * @param positions    the ordered positions
  */
 public record RemapCustomerOrderDto(
-        RemapMetaDto organization,
-        RemapMetaDto agent,
+        RemapMetaRefDto organization,
+        RemapMetaRefDto agent,
         List<RemapOrderPositionDto> positions) {
 }
