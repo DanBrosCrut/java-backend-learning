@@ -70,7 +70,7 @@ cd moysklad-api
 ./mvnw clean package        # Windows: .\mvnw.cmd clean package
 ```
 
-После успешной сборки в папке `target/` появится `moysklad-api-0.0.1-SNAPSHOT.jar`.
+После успешной сборки в папке `target/` появится `moysklad-api-1.0.0.jar`.
 
 `clean package` заодно прогоняет тесты. Только тесты:
 
@@ -104,7 +104,7 @@ $env:SPRING_PROFILES_ACTIVE="dev"; .\mvnw.cmd spring-boot:run
 ```bash
 cd moysklad-api
 ./mvnw clean package
-java -jar target/moysklad-api-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
+java -jar target/moysklad-api-1.0.0.jar --spring.profiles.active=dev
 ```
 
 ### Способ 3: Docker Compose (демо-стек)
