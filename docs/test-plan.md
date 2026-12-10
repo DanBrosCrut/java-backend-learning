@@ -126,6 +126,246 @@ Sprint 8 (SRP/ошибки — PR #105, заказы/stateless — PR #106) сл
 | `GET /actuator/health` | `200`, `{"status":"UP"}` |
 | `/favicon.ico`, неизвестный путь | `404 NOT_FOUND` (#105) |
 
+## Пользовательские сценарии (Sprint 9)
+
+Демонстрационные пользовательские кейсы (Sprint 9 — подготовка к демо снаружи): сквозные
+сценарии витрины, кеша, остатков, заказа и тот же путь через MCP, каждый — с шагами,
+ожиданием и способом воспроизведения.
+
+### UC-01 — Витрина: конфигурация и каталог (happy path)
+
+**Цель:** показать, что API отдаёт конфигурацию и каталог, пригодные для демонстрации.
+
+**Шаги:**
+1. `GET /api/products/config` — взять первый `priceType` и одну группу из ответа.
+2. `GET /api/products?priceType=<priceType>&groups=<группа>&fields=name,article,group,price,stock`.
+
+**Ожидание:** оба ответа `200`. `items` содержат только запрошенные поля
+(`name`, `article`, `group`, `price`, `stock`); у позиций с ценой `price > 0`; `stock >= 0`;
+заголовок `X-Cache` присутствует на обоих ответах.
+
+**Как воспроизвести:**
+```bash
+curl "http://localhost:8080/api/products/config"
+curl "http://localhost:8080/api/products?priceType=Цена%20продажи&groups=Товары&fields=name,article,group,price,stock"
+```
+
+### UC-02 — Витрина: фильтры и пагинация (+ негативы)
+
+**Цель:** показать фильтрацию/сортировку/пагинацию и корректные `400` на неверные параметры.
+
+**Шаги:**
+1. `?q=<часть названия>` → `200`, `total` согласован с фильтром.
+2. `?inStockOnly=true` → `200`, в `items` только позиции с `stock > 0`.
+3. `?sortBy=price&order=desc` → `200`, цены убывают.
+4. `?page=0&size=5` → `200`, не больше 5 элементов, `total` — реальный.
+5. `?page=99&size=20` → `200`, `items: []`, `total` реальный.
+6. Негативы: `?sortBy=unknown`, `?order=sideways`, `?priceType=<несуществующий>`.
+7. Негативы пагинации: `?page=-1`, `?size=0`, `?size=101`.
+
+**Ожидание:** шаги 1–5 — `200`, `total` не зависит от страницы и согласован с фильтрами
+(сортировка выполняется до пагинации). Шаг 6 — `400 INVALID_CATALOG_OPTION`; шаг 7 —
+`400 INVALID_PAGINATION` (тело — `ErrorResponse` с `code`/`message`).
+
+**Как воспроизвести:**
+```bash
+curl "http://localhost:8080/api/products?q=машин"
+curl "http://localhost:8080/api/products?inStockOnly=true"
+curl "http://localhost:8080/api/products?sortBy=price&order=desc"
+curl "http://localhost:8080/api/products?page=0&size=5"
+curl "http://localhost:8080/api/products?page=99&size=20"
+curl "http://localhost:8080/api/products?sortBy=unknown"
+curl "http://localhost:8080/api/products?order=sideways"
+curl "http://localhost:8080/api/products?priceType=<несуществующий>"
+curl "http://localhost:8080/api/products?page=-1"
+curl "http://localhost:8080/api/products?size=0"
+curl "http://localhost:8080/api/products?size=101"
+```
+
+### UC-03 — Кэш: HIT/MISS и invalidate
+
+**Цель:** показать, что повторные запросы не ходят в МойСклад, а принудительное обновление сбрасывает кеш.
+
+**Шаги:**
+1. `GET /api/products?invalidate=true` (или `-H "X-Force-Refresh: true"`).
+2. Повторить тот же запрос в пределах `moysklad.stock-cache.ttl`.
+3. `GET /api/products` с заголовком `X-Force-Refresh: true`.
+
+**Ожидание:** шаг 1 — `200`, `X-Cache: MISS`; шаг 2 — `200`, `X-Cache: HIT`; шаг 3 — `200`,
+`X-Cache: MISS`. В логе: `Assortment cache HIT: N row(s)` / `Assortment cache MISS: N row(s)`
+и `Current stock cache HIT: N product(s)` / `Current stock cache MISS (...)` в соответствии с шагом.
+
+**Как воспроизвести:**
+```bash
+curl -i "http://localhost:8080/api/products?invalidate=true&size=1"
+curl -i "http://localhost:8080/api/products?size=1"
+curl -i "http://localhost:8080/api/products?size=1" -H "X-Force-Refresh: true"
+```
+Плюс лог приложения (уровень `INFO`/`DEBUG`) — строки кеша из `StockCache`/`AssortmentCache`.
+
+### UC-04 — Остатки: полный current (full sync)
+
+**Цель:** показать полную загрузку остатков из `/report/stock/all/current`.
+
+**Шаги:**
+1. `GET /api/products?invalidate=true&size=1`.
+
+**Ожидание:** `200`, `X-Cache: MISS`; в логе `Current stock cache MISS (full): N product(s)`;
+данные — полный отчёт `/report/stock/all/current?stockType=stock` (без `changedSince`).
+
+**Как воспроизвести:**
+```bash
+curl -i "http://localhost:8080/api/products?invalidate=true&size=1"
+```
+Плюс лог приложения: строка `Current stock cache MISS (full): ...`.
+
+### UC-05 — Остатки: changedSince в окне ≤24ч (delta merge)
+
+**Цель:** показать, что после TTL сервис подтягивает дельту и мёржит её в снапшот.
+
+**Шаги:**
+1. Запустить приложение с коротким TTL: `--moysklad.stock-cache.ttl=PT5S`.
+2. Первый запрос `GET /api/products?invalidate=true` — `MISS (full)`.
+3. Подождать ≥ 6 секунд.
+4. Повторить `GET /api/products` — `MISS (delta ...)`.
+
+**Ожидание:** шаг 2 — `200`, `X-Cache: MISS`, лог `Current stock cache MISS (full): N product(s)`;
+шаг 4 — `200`, `X-Cache: MISS`, лог
+`Current stock cache MISS (delta since <instant>): X changed product(s), Y product(s) in total`,
+ошибок `412` нет, кеш слит с дельтой (изменённые позиции обновлены, остальные сохранены).
+
+**Как воспроизвести:**
+```bash
+cd moysklad-api
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--moysklad.stock-cache.ttl=PT5S"
+```
+```bash
+curl "http://localhost:8080/api/products?invalidate=true&size=1"
+# подождать 6 секунд
+curl "http://localhost:8080/api/products?size=1"
+```
+Плюс лог приложения: строки `MISS (full)` и `MISS (delta since ...)`.
+
+### UC-06 — Остатки: негативы Remap
+
+**Цель:** показать, что сервис корректно обходит ограничения Remap (окно 24ч, формат даты,
+`zeroLines` + `changedSince`) и умеет откатываться на полный отчёт.
+
+**Шаги:**
+1. Окно > 24ч: запустить приложение с `--moysklad.stock-cache.full-sync-interval=PT5S`,
+   после окна выполнить `GET /api/products`.
+2. Неверный формат `changedSince`: обратиться в Remap напрямую с датой `05.12.2026`.
+3. `zeroLines` вместе с `changedSince`: обратиться в Remap напрямую с валидной датой
+   и `include=zeroLines=true`.
+4. Сбой delta → fallback: прогнать юнит-тест.
+
+**Ожидание:**
+- Шаг 1 — `200`, в логе `Current stock cache MISS (full)`, а не delta: снапшот заменяется
+  полным отчётом (юнит-тест `StockCacheTest.get_atExactlyTwentyFourHours_fetchesFullReportAndReplacesCache`).
+- Шаг 2 — Remap отвечает `4xx`; сервис сам всегда формирует `changedSince` как
+  `yyyy-MM-dd HH:mm:ss` в `Europe/Moscow` и валидную дату не ломает
+  (юнит-тест `MoyskladClientTest.getCurrentStocks_changedSince_requestsDeltaInMoscowTimeWithoutZeroLines`).
+- Шаг 3 — Remap отвечает `412` (код `1034`); сервис никогда не передаёт эту комбинацию,
+  обнулённые остатки приходят в дельте сами
+  (юнит-тест `MoyskladClientTest.getCurrentStocks_deltaRejectedWith412_includesMoySkladErrorDetails`).
+- Шаг 4 — лог `Delta fetch failed, falling back to full sync`, затем полный отчёт заменяет
+  снапшот (юнит-тест `StockCacheTest.get_failedDelta_fallsBackToFullSyncAndReplacesSnapshot`).
+
+**Как воспроизвести:**
+```bash
+cd moysklad-api
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--moysklad.stock-cache.full-sync-interval=PT5S"
+curl "http://localhost:8080/api/products?size=1"
+```
+```bash
+# неверный формат даты — ожидаем 4xx от Remap
+curl "https://api.moysklad.ru/api/remap/1.2/report/stock/all/current?stockType=stock&changedSince=05.12.2026" -H "Authorization: Bearer $MOYSKLAD_TOKEN"
+# zeroLines + changedSince — ожидаем 412 (код 1034)
+curl "https://api.moysklad.ru/api/remap/1.2/report/stock/all/current?stockType=stock&changedSince=<валидная дата>&include=zeroLines=true" -H "Authorization: Bearer $MOYSKLAD_TOKEN"
+```
+```bash
+cd moysklad-api
+.\mvnw.cmd test -Dtest=StockCacheTest
+.\mvnw.cmd test -Dtest=MoyskladClientTest
+```
+
+### UC-07 — Проверка до заказа (POST /api/orders/validate)
+
+**Цель:** показать проверку корзины до оформления: успех, нехватку и негативы валидации.
+
+**Шаги:**
+1. Позиции с достаточным остатком → `POST /api/orders/validate`.
+2. Позиция с `quantity > stock`.
+3. Негативы: `positions: []`, `quantity: 0`, `quantity: -1`, пустой `productId`, malformed JSON.
+
+**Ожидание:** шаг 1 — `200`, `{"valid":true,"errors":[]}`. Шаг 2 — `200`, `valid:false`,
+в `errors[]` поля `productId`, `requested`, `available`, `message` и до 3 альтернатив
+(`productId`, `name`, `article`, `price`, `stock`). Шаг 3 — `400 VALIDATION_ERROR`
+(`positions must not be empty` / `must be at least 1` / `must not be blank` / malformed JSON).
+
+**Как воспроизвести:**
+```bash
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":1}]}'
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":9999}]}'
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[]}'
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":0}]}'
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":-1}]}'
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[{"productId":"","quantity":1}]}'
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{not-json'
+```
+
+### UC-08 — Заказ (POST /api/orders)
+
+**Цель:** показать создание реального заказа и отсутствие побочного эффекта при нехватке.
+
+**Шаги:**
+1. Задать `MOYSKLAD_ORDER_ORGANIZATION_ID` и `MOYSKLAD_ORDER_AGENT_ID`, выбрать позиции в наличии.
+2. `POST /api/orders` с этими позициями.
+3. `POST /api/orders` с `quantity > stock`.
+4. Перезапустить приложение без `MOYSKLAD_ORDER_ORGANIZATION_ID`/`MOYSKLAD_ORDER_AGENT_ID`
+   и повторить `POST /api/orders`.
+
+**Ожидание:** шаг 2 — `201`, `{"id","name","sum"}`, заказ виден в МойСклад. Шаг 3 —
+`409 ORDER_VALIDATION_FAILED`, заказ НЕ создан (счётчик заказов до/после не меняется;
+юнит-тест `OrderServiceTest.shouldNotCreateOrder_whenValidationFails` — `createCustomerOrder`
+не вызывался). Шаг 4 — `500 ORDER_CONFIGURATION_ERROR`.
+
+**Как воспроизвести:**
+```bash
+curl -X POST "http://localhost:8080/api/orders" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":1}]}'
+curl -X POST "http://localhost:8080/api/orders" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":9999}]}'
+```
+Проверка в МойСклад: раздел «Заказы покупателей» до/после запроса, либо
+`.\mvnw.cmd test -Dtest=OrderServiceTest`.
+
+### UC-09 — Тот же сценарий через MCP
+
+**Цель:** показать сквозной сценарий агента через MCP-сервер с теми же данными и ошибками, что и REST.
+
+**Шаги:**
+1. Поднять REST API (`cd moysklad-api && .\mvnw.cmd spring-boot:run`) и MCP-сервер
+   (`cd mcp-server && python server.py`, транспорт stdio — см. `mcp-server/README.md`),
+   подключить агента.
+2. Инструмент `get_config` — типы цен, группы, поля.
+3. Инструмент `get_catalog` — каталог с фильтрами/сортировкой/пагинацией.
+4. Инструмент `check_availability` по выбранным позициям.
+5. Инструмент `validate_order` по корзине.
+6. Инструмент `create_order` — только если проверка прошла.
+
+**Ожидание:** данные и ошибки инструментов совпадают с REST (`ErrorResponse` `code`/`message`);
+`create_order` — побочный эффект: реальный заказ в МойСклад (как в UC-08). При нехватке
+агент сообщает, чего не хватает, и НЕ вызывает `create_order`.
+
+**Как воспроизвести:** поднять REST API и MCP-сервер, подключить агента
+(конфигурация клиента — в `mcp-server/README.md`). Без агента — REST-эквиваленты:
+```bash
+curl "http://localhost:8080/api/products/config"
+curl "http://localhost:8080/api/products?q=машин&inStockOnly=true&size=5"
+curl -X POST "http://localhost:8080/api/availability" -H "Content-Type: application/json" -d '{"positions":[{"id":"<uuid-товара>","quantity":1}]}'
+curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":1}]}'
+curl -X POST "http://localhost:8080/api/orders" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":1}]}'
+```
+
 ## Негативные сценарии (чек-лист)
 
 Сводный чек-лист негативных сценариев. Для каждого пункта указано фактическое поведение
