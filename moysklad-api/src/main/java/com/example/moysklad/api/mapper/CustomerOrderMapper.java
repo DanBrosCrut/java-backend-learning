@@ -4,6 +4,7 @@ import com.example.moysklad.api.client.dto.RemapAssortmentRow;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderResponseDto;
 import com.example.moysklad.api.client.dto.RemapMetaDto;
+import com.example.moysklad.api.client.dto.RemapMetaRefDto;
 import com.example.moysklad.api.client.dto.RemapOrderPositionDto;
 import com.example.moysklad.api.config.MoyskladProperties;
 import com.example.moysklad.api.dto.CreateOrderRequest;
@@ -87,10 +88,10 @@ public class CustomerOrderMapper {
         return new OrderResponse(created.id(), created.name(), created.sum());
     }
 
-    private RemapMetaDto meta(String type, String id) {
-        return new RemapMetaDto(
+    private RemapMetaRefDto meta(String type, String id) {
+        return new RemapMetaRefDto(new RemapMetaDto(
                 properties.baseUrl() + "/entity/" + type + "/" + id,
                 type,
-                "application/json");
+                "application/json"));
     }
 }

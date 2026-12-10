@@ -5,6 +5,7 @@ import com.example.moysklad.api.client.dto.RemapAssortmentRow;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderResponseDto;
 import com.example.moysklad.api.client.dto.RemapMetaDto;
+import com.example.moysklad.api.client.dto.RemapMetaRefDto;
 import com.example.moysklad.api.client.dto.RemapOrderPositionDto;
 import com.example.moysklad.api.client.dto.RemapStockCurrentRow;
 import com.example.moysklad.api.config.MoyskladProperties;
@@ -23,6 +24,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -202,17 +204,24 @@ class MoyskladClientTest {
     void createCustomerOrder_postsPayloadAndReturnsCreatedOrder() {
         server.expect(requestTo(BASE_URL + "/entity/customerorder"))
                 .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.organization.meta.type").value("organization"))
+                .andExpect(jsonPath("$.agent.meta.href")
+                        .value(BASE_URL + "/entity/counterparty/agent-1"))
+                .andExpect(jsonPath("$.positions[0].assortment.meta.type").value("product"))
                 .andRespond(withSuccess("""
                         {"id":"order-1","name":"00001","sum":1000.0}
                         """, MediaType.APPLICATION_JSON));
 
         RemapCustomerOrderDto payload = new RemapCustomerOrderDto(
-                new RemapMetaDto(BASE_URL + "/entity/organization/org-1", "organization", "application/json"),
-                new RemapMetaDto(BASE_URL + "/entity/counterparty/agent-1", "counterparty", "application/json"),
+                new RemapMetaRefDto(new RemapMetaDto(
+                        BASE_URL + "/entity/organization/org-1", "organization", "application/json")),
+                new RemapMetaRefDto(new RemapMetaDto(
+                        BASE_URL + "/entity/counterparty/agent-1", "counterparty", "application/json")),
                 List.of(new RemapOrderPositionDto(
                         new BigDecimal("2"),
                         new BigDecimal("500.00"),
-                        new RemapMetaDto(BASE_URL + "/entity/product/p-1", "product", "application/json"))));
+                        new RemapMetaRefDto(new RemapMetaDto(
+                                BASE_URL + "/entity/product/p-1", "product", "application/json")))));
 
         RemapCustomerOrderResponseDto created = client(1000).createCustomerOrder(payload);
 
@@ -233,8 +242,10 @@ class MoyskladClientTest {
                                 """));
 
         RemapCustomerOrderDto payload = new RemapCustomerOrderDto(
-                new RemapMetaDto(BASE_URL + "/entity/organization/org-1", "organization", "application/json"),
-                new RemapMetaDto(BASE_URL + "/entity/counterparty/agent-1", "counterparty", "application/json"),
+                new RemapMetaRefDto(new RemapMetaDto(
+                        BASE_URL + "/entity/organization/org-1", "organization", "application/json")),
+                new RemapMetaRefDto(new RemapMetaDto(
+                        BASE_URL + "/entity/counterparty/agent-1", "counterparty", "application/json")),
                 List.of());
 
         assertThatThrownBy(() -> client(1000).createCustomerOrder(payload))
