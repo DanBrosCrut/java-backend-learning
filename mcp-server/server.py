@@ -11,7 +11,7 @@ import os
 from typing import Any
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 
 API_BASE_URL = os.getenv("MOYSKLAD_API_URL", "http://localhost:8080")
 TIMEOUT_SECONDS = 30.0
