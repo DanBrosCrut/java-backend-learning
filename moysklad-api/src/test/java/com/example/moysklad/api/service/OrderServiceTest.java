@@ -1,6 +1,6 @@
 package com.example.moysklad.api.service;
 
-import com.example.moysklad.api.client.MoyskladClient;
+import com.example.moysklad.api.client.CustomerOrderClient;
 import com.example.moysklad.api.client.dto.RemapAssortmentResponse;
 import com.example.moysklad.api.client.dto.RemapAssortmentRow;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDetailsDto;
@@ -61,7 +61,7 @@ class OrderServiceTest {
     private AssortmentCache assortmentCache;
 
     @Mock
-    private MoyskladClient moyskladClient;
+    private CustomerOrderClient customerOrderClient;
 
     private OrderService orderService;
 
@@ -74,7 +74,7 @@ class OrderServiceTest {
                 orderValidationService,
                 mapper,
                 assortmentCache,
-                moyskladClient,
+                customerOrderClient,
                 new OrderProperties(ORGANIZATION_ID, AGENT_ID));
     }
 
@@ -84,7 +84,7 @@ class OrderServiceTest {
                 .thenReturn(new OrderValidationResponse(true, List.of()));
         when(assortmentCache.get(false)).thenReturn(new CachedResult<>(
                 assortment(row(PRODUCT_ID, "Widget", "50000")), CacheStatus.HIT));
-        when(moyskladClient.createCustomerOrder(any(RemapCustomerOrderDto.class)))
+        when(customerOrderClient.createCustomerOrder(any(RemapCustomerOrderDto.class)))
                 .thenReturn(new RemapCustomerOrderResponseDto("order-1", "00001", new BigDecimal("1000.00")));
 
         OrderResponse response = orderService.create(request(PRODUCT_ID, 2));
@@ -94,7 +94,7 @@ class OrderServiceTest {
         assertThat(response.sum()).isEqualByComparingTo("1000.00");
 
         ArgumentCaptor<RemapCustomerOrderDto> captor = ArgumentCaptor.forClass(RemapCustomerOrderDto.class);
-        verify(moyskladClient).createCustomerOrder(captor.capture());
+        verify(customerOrderClient).createCustomerOrder(captor.capture());
         RemapCustomerOrderDto payload = captor.getValue();
         assertThat(payload.organization().meta().href())
                 .isEqualTo(BASE_URL + "/entity/organization/" + ORGANIZATION_ID);
@@ -124,7 +124,7 @@ class OrderServiceTest {
                 .hasMessageContaining("Order validation failed")
                 .hasMessageContaining(PRODUCT_ID);
 
-        verify(moyskladClient, never()).createCustomerOrder(any());
+        verify(customerOrderClient, never()).createCustomerOrder(any());
     }
 
     @Test
@@ -135,7 +135,7 @@ class OrderServiceTest {
                         new MoyskladProperties("test-token", BASE_URL, 1000),
                         new ProductMapper()),
                 assortmentCache,
-                moyskladClient,
+                customerOrderClient,
                 new OrderProperties("", ""));
         when(orderValidationService.validate(any(OrderValidationRequest.class)))
                 .thenReturn(new OrderValidationResponse(true, List.of()));
@@ -144,7 +144,7 @@ class OrderServiceTest {
                 .isInstanceOf(OrderConfigurationException.class)
                 .hasMessageContaining("organization-id");
 
-        verify(moyskladClient, never()).createCustomerOrder(any());
+        verify(customerOrderClient, never()).createCustomerOrder(any());
     }
 
     @Test
@@ -154,13 +154,13 @@ class OrderServiceTest {
         when(assortmentCache.get(false)).thenReturn(new CachedResult<>(
                 assortment(new RemapAssortmentRow(PRODUCT_ID, "Widget", "ART-1", "Tools", List.of())),
                 CacheStatus.HIT));
-        when(moyskladClient.createCustomerOrder(any(RemapCustomerOrderDto.class)))
+        when(customerOrderClient.createCustomerOrder(any(RemapCustomerOrderDto.class)))
                 .thenReturn(new RemapCustomerOrderResponseDto("order-2", "00002", BigDecimal.ZERO));
 
         orderService.create(request(PRODUCT_ID, 3));
 
         ArgumentCaptor<RemapCustomerOrderDto> captor = ArgumentCaptor.forClass(RemapCustomerOrderDto.class);
-        verify(moyskladClient).createCustomerOrder(captor.capture());
+        verify(customerOrderClient).createCustomerOrder(captor.capture());
         assertThat(captor.getValue().positions()).singleElement()
                 .extracting(RemapOrderPositionDto::price)
                 .satisfies(price -> assertThat((BigDecimal) price).isEqualByComparingTo(BigDecimal.ZERO));
@@ -168,22 +168,22 @@ class OrderServiceTest {
 
     @Test
     void shouldThrowOrderNotFound_whenOrderDoesNotExist() {
-        when(moyskladClient.findCustomerOrder("missing")).thenReturn(Optional.empty());
+        when(customerOrderClient.findCustomerOrder("missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> orderService.get("missing"))
                 .isInstanceOf(OrderNotFoundException.class)
                 .hasMessageContaining("missing");
 
-        verify(moyskladClient, never()).getCustomerOrderPositions(any());
+        verify(customerOrderClient, never()).getCustomerOrderPositions(any());
     }
 
     @Test
     void shouldReturnOrderDetails_whenOrderExists() {
-        when(moyskladClient.findCustomerOrder("order-1")).thenReturn(Optional.of(
+        when(customerOrderClient.findCustomerOrder("order-1")).thenReturn(Optional.of(
                 new RemapCustomerOrderDetailsDto(
                         "order-1", "003", new BigDecimal("113184.00"), true,
                         "2026-12-11 02:44:43.463", new RemapStateDto("Новый"))));
-        when(moyskladClient.getCustomerOrderPositions("order-1")).thenReturn(List.of(
+        when(customerOrderClient.getCustomerOrderPositions("order-1")).thenReturn(List.of(
                 new RemapOrderPositionRow(
                         new BigDecimal("2"),
                         new BigDecimal("44249.23"),

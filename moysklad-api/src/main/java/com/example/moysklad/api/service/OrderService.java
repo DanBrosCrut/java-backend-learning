@@ -1,6 +1,6 @@
 package com.example.moysklad.api.service;
 
-import com.example.moysklad.api.client.MoyskladClient;
+import com.example.moysklad.api.client.CustomerOrderClient;
 import com.example.moysklad.api.client.dto.RemapAssortmentResponse;
 import com.example.moysklad.api.client.dto.RemapAssortmentRow;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDetailsDto;
@@ -38,7 +38,7 @@ public class OrderService {
     private final OrderValidationService orderValidationService;
     private final CustomerOrderMapper customerOrderMapper;
     private final AssortmentCache assortmentCache;
-    private final MoyskladClient moyskladClient;
+    private final CustomerOrderClient customerOrderClient;
     private final OrderProperties orderProperties;
 
     /**
@@ -47,18 +47,18 @@ public class OrderService {
      * @param orderValidationService the pre-order validation logic
      * @param customerOrderMapper    the Remap payload mapper
      * @param assortmentCache        the in-memory assortment snapshot used for prices
-     * @param moyskladClient         the client creating the order in MoySklad
+     * @param customerOrderClient    the client creating and reading orders in MoySklad
      * @param orderProperties        the organization and agent configuration
      */
     public OrderService(OrderValidationService orderValidationService,
                         CustomerOrderMapper customerOrderMapper,
                         AssortmentCache assortmentCache,
-                        MoyskladClient moyskladClient,
+                        CustomerOrderClient customerOrderClient,
                         OrderProperties orderProperties) {
         this.orderValidationService = orderValidationService;
         this.customerOrderMapper = customerOrderMapper;
         this.assortmentCache = assortmentCache;
-        this.moyskladClient = moyskladClient;
+        this.customerOrderClient = customerOrderClient;
         this.orderProperties = orderProperties;
     }
 
@@ -87,7 +87,7 @@ public class OrderService {
         Map<String, BigDecimal> prices = customerOrderMapper.toPriceMap(rows);
         RemapCustomerOrderDto remapOrder = customerOrderMapper.toRemap(
                 request, rows, prices, orderProperties.organizationId(), orderProperties.agentId());
-        RemapCustomerOrderResponseDto created = moyskladClient.createCustomerOrder(remapOrder);
+        RemapCustomerOrderResponseDto created = customerOrderClient.createCustomerOrder(remapOrder);
         return customerOrderMapper.toResponse(created);
     }
 
@@ -99,9 +99,9 @@ public class OrderService {
      * @throws OrderNotFoundException when MoySklad has no order with the given ID
      */
     public OrderDetailsResponse get(String id) {
-        RemapCustomerOrderDetailsDto order = moyskladClient.findCustomerOrder(id)
+        RemapCustomerOrderDetailsDto order = customerOrderClient.findCustomerOrder(id)
                 .orElseThrow(() -> new OrderNotFoundException(id));
-        List<RemapOrderPositionRow> positions = moyskladClient.getCustomerOrderPositions(id);
+        List<RemapOrderPositionRow> positions = customerOrderClient.getCustomerOrderPositions(id);
         return customerOrderMapper.toDetails(order, positions);
     }
 
