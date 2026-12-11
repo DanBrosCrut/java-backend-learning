@@ -67,3 +67,14 @@ python server.py
 Ошибки REST приходят в том же виде, что и у API: `code` + `message` из `ErrorResponse`
 (например, `VALIDATION_ERROR`, `ORDER_VALIDATION_FAILED`, `ORDER_NOT_FOUND`, `MOYSKLAD_ERROR`).
 Если API недоступен, инструмент возвращает ошибку с текстом `Storefront API is unreachable`.
+
+## Запуск через Compose
+
+Из корня репозитория:
+
+```bash
+docker compose up -d --build     # REST API на :8080
+docker compose run --rm mcp      # MCP-сервер по stdio, MOYSKLAD_API_URL=http://api:8080
+```
+
+Подробности — в [docs/operations.md](../docs/operations.md).

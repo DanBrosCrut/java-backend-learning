@@ -16,6 +16,8 @@
 | `GET /entity/assortment` | ассортимент (товары, услуги, комплекты) |
 | `GET /report/stock/all/current?stockType=stock` | текущий (физический) остаток |
 | `POST /entity/customerorder` | создание заказа покупателя |
+| `GET /entity/customerorder/{id}?expand=state` | заказ по id вместе с состоянием |
+| `GET /entity/customerorder/{id}/positions` | позиции заказа |
 
 **`GET /entity/assortment`** — пагинация `limit` + `offset`, **максимум 1000 строк за запрос**;
 клиент листает страницы до последней. В строке: `id`, `name`, `article`, `pathName` (группа),
@@ -31,6 +33,11 @@
 сущности передаются через `meta` (`{"meta": {"href": "...", "type": "...", "metadata": {"href": "..."}}}`).
 Позиция — `assortment` (meta-ссылка на товар), `quantity`, `price`.
 
+**`GET /entity/customerorder/{id}`** — заказ по UUID. С `expand=state` в ответе появляется
+`state.name` (человекочитаемое состояние, например «Новый»). Неизвестный id → `404` с кодом `1021`.
+Позиции заказа читаются отдельным запросом `GET /entity/customerorder/{id}/positions`
+(пагинация `limit` + `offset`, максимум 1000 строк).
+
 ## Формат ошибок
 
 ```json
@@ -38,4 +45,5 @@
 ```
 
 Пример `1034` — несовместимое сочетание параметров (`changedSince` + `include=zeroLines`).
-В сервисе такие ответы превращаются в `502 MOYSKLAD_ERROR`, статус и тело Remap пишутся в лог.
+Пример `1021` — объект с указанным id не найден (сервис отдаёт `404 ORDER_NOT_FOUND`).
+В сервисе ошибки Remap превращаются в `502 MOYSKLAD_ERROR`, статус и тело Remap пишутся в лог.

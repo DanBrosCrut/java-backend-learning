@@ -3,20 +3,24 @@
 ## 1. Project Overview
 Learning backend API for online store integration with MoySklad.
 The service reads assortment from MoySklad JSON API (Remap 1.2) and exposes it via REST.
-Stack: Java 21 LTS, Spring Boot 4.x, Maven.
+A separate Python MCP server (`mcp-server/`) wraps the same REST endpoints for AI agents.
+Stack: Java 21 LTS, Spring Boot 4.x, Maven; Docker Compose for the demo stack.
 
 ## 2. Setup Commands
-All commands run inside `moysklad-api/`. Maven Wrapper is bundled there (`mvnw` / `mvnw.cmd`).
+API commands run inside `moysklad-api/`. Maven Wrapper is bundled there (`mvnw` / `mvnw.cmd`).
 - Go to the module: `cd moysklad-api`
-- Build: `mvn clean package` (or `.\mvnw.cmd clean package` on Windows)
-- Run tests: `mvn test` (or `.\mvnw.cmd test`)
-- Run single test: `mvn test -Dtest=ClassName`
-- Run app: `mvn spring-boot:run` (or `.\mvnw.cmd spring-boot:run`)
+- Build: `./mvnw clean package` (Windows: `.\mvnw.cmd clean package`)
+- Run tests: `./mvnw test` (Windows: `.\mvnw.cmd test`)
+- Run single test: `./mvnw test -Dtest=ClassName`
+- Run app: `./mvnw spring-boot:run` (Windows: `.\mvnw.cmd spring-boot:run`)
+
+MCP server: `cd mcp-server && pip install -r requirements.txt && python server.py`.
+Full demo stack from the repo root: `docker compose up -d --build` (see `docs/operations.md`).
 
 ## 3. Architecture & Layering
 - **Controllers**: Must be thin. Validate input and delegate to services. Use `HealthController` → `/health`, `ProductController` → `/api/products`, `AvailabilityController` → `/api/availability`, `OrderController` → `/api/orders`.
 - **Services**: Contain all business logic. Use functional programming.
-- **Clients**: Handle external HTTP calls and raw JSON parsing (e.g., `MoyskladClient` calls Remap 1.2 `/entity/assortment`, `/report/stock/all/current` and `/entity/customerorder`).
+- **Clients**: Handle external HTTP calls and raw JSON parsing. `MoyskladClient` reads the catalog and stock (`/entity/assortment`, `/report/stock/all/current`); `CustomerOrderClient` creates and reads orders (`/entity/customerorder`).
 - **DTOs**: Use separate records for external API (Remap) and internal API (our REST). Map between them in the service layer.
 - **Database**: No database in the service — all data comes from the MoySklad API.
 - **Packages**: `controller/`, `service/`, `client/`, `dto/`, `config/`, `exception/`, `mapper/`.
@@ -45,7 +49,7 @@ All commands run inside `moysklad-api/`. Maven Wrapper is bundled there (`mvnw` 
 - **Speaking Names for DTOs**: 
   - Input models: end with `...Request` (e.g., `AvailabilityCheckRequest`).
   - Output models: end with `...Response` or `...View` (e.g., `ProductView`, `OrderResponse`).
-  - Remap API wrappers: end with `...RemapDto` (e.g., `StockRemapDto`); client-side Remap records are named `Remap*Dto` / `Remap*` matching the record they wrap (e.g., `RemapStockCurrentRow` for a `/report/stock/all/current` row).
+  - Remap API wrappers: end with `...RemapDto` (e.g., `RemapCustomerOrderDto`); client-side Remap records are named `Remap*Dto` / `Remap*` matching the record they wrap (e.g., `RemapStockCurrentRow` for a `/report/stock/all/current` row).
 - **Consistency**: PascalCase for classes/records, camelCase for methods/variables, UPPER_SNAKE_CASE for constants.
 
 ## 7. Money & Financial Calculations (BigDecimal)
@@ -64,7 +68,7 @@ All commands run inside `moysklad-api/`. Maven Wrapper is bundled there (`mvnw` 
 
 ## 9. Testing Standards
 - **Frameworks**: Use JUnit 5 and Mockito.
-- **Mocking**: Mock external dependencies (e.g., `MoyskladClient`) using `@Mock` and `@InjectMocks`.
+- **Mocking**: Mock external dependencies (e.g., `MoyskladClient`, `CustomerOrderClient`) using `@Mock` and constructor injection.
 - **Coverage**: Always write tests for happy paths AND edge cases (e.g., empty lists, missing products, insufficient stock).
 - **Naming**: Test methods must be descriptive, e.g., `shouldReturnAvailableTrue_whenStockIsSufficient()`.
 
@@ -73,8 +77,8 @@ All commands run inside `moysklad-api/`. Maven Wrapper is bundled there (`mvnw` 
 - **DTO Schemas**: Use `@Schema(description = "...")` on record fields to document their meaning for the API client.
 
 ## 11. MCP Usage (GitHub)
-- **Creating PRs**: Always use the GitHub MCP tool to create Pull Requests. Do not use raw `gh` CLI or `curl` if MCP is available.
-- **Checking Issues**: Use MCP to read the description and Acceptance Criteria of the Issue before starting work.
+- **Creating PRs**: Use the GitHub MCP tool when it is configured; otherwise use the `gh` CLI (the repo history was created with `gh`).
+- **Checking Issues**: Read the Issue description and Acceptance Criteria before starting work.
 - **Review comments**: If asked to fix a review, read the PR comments via MCP.
 
 ## 12. Git Workflow (Strict)
@@ -98,6 +102,7 @@ All commands run inside `moysklad-api/`. Maven Wrapper is bundled there (`mvnw` 
 
 ### REQUIRED
 - ALWAYS use `.env` for secrets (it's in `.gitignore`)
+- ALWAYS keep `.env.example` placeholder-only and commit it
 - ALWAYS verify `git status` before every commit
 - ALWAYS check if a file is in `.gitignore` before writing secrets
 - ALWAYS use `Closes #N` in PR descriptions, not commit messages
@@ -113,3 +118,6 @@ All commands run inside `moysklad-api/`. Maven Wrapper is bundled there (`mvnw` 
 - Product vision: `docs/vision.md`
 - Test plan: `docs/test-plan.md`
 - Backlog: `docs/backlog.md`
+- Operations: `docs/operations.md`
+- MCP server: `mcp-server/README.md`
+- Final report: `REPORT.md`

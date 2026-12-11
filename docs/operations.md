@@ -11,7 +11,12 @@ docker compose up -d --build
 ```
 
 Compose читает `.env` из корня репозитория. Обязателен `MOYSKLAD_TOKEN`; для создания заказов нужны
-`MOYSKLAD_ORDER_ORGANIZATION_ID` и `MOYSKLAD_ORDER_AGENT_ID`.
+`MOYSKLAD_ORDER_ORGANIZATION_ID` и `MOYSKLAD_ORDER_AGENT_ID`. Шаблон без секретов — `.env.example`:
+
+```bash
+cp .env.example .env        # Windows: Copy-Item .env.example .env
+# затем заполнить MOYSKLAD_TOKEN и, при необходимости, ID организации/контрагента
+```
 
 Проверка, что API поднялся:
 
@@ -20,7 +25,8 @@ curl http://localhost:8080/health
 curl "http://localhost:8080/api/products?size=1"
 ```
 
-MCP-сервер работает по stdio — его запускают отдельно и подключают к агенту:
+MCP-сервер работает по stdio. `docker compose up -d` поднимает и контейнер `mcp`, но подключать
+агента нужно через одноразовый запуск:
 
 ```bash
 docker compose run --rm mcp
@@ -34,6 +40,19 @@ docker compose run --rm mcp
 docker compose down
 docker compose logs -f api
 ```
+
+## Смоук после подъёма
+
+Три ключевых кейса из тест-плана:
+
+```bash
+curl -s http://localhost:8080/health                     # ok
+curl -s "http://localhost:8080/api/products?size=1"      # непустой каталог
+curl -i http://localhost:8080/api/orders/00000000-0000-0000-0000-000000000000
+# 404 ORDER_NOT_FOUND
+```
+
+MCP-смоук (`get_catalog` → `get_order`) — см. UC-09/UC-10 в [test-plan.md](test-plan.md).
 
 ## Сервисы и порты
 
@@ -55,6 +74,7 @@ docker compose logs -f api
 Правила безопасности:
 
 - токен хранится **только** в `.env` в корне репозитория (файл в `.gitignore`);
+- `.env.example` содержит только плейсхолдеры и коммитится;
 - токен нельзя логировать, коммитить и вставлять в код;
 - значение `.env` не передаётся в репозиторий и не попадает в отчёты.
 

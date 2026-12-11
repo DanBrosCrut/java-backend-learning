@@ -8,7 +8,8 @@
 java-backend-learning/
 ├── README.md                    ← запуск, env, API
 ├── docker-compose.yml           ← демо-стек: API + MCP
-├── REPORT.md                    ← исторический отчёт (спринты 1–5)
+├── .env.example                 ← шаблон переменных окружения (без секретов)
+├── REPORT.md                    ← итоговый отчёт по практике
 ├── AGENTS.md                    ← инструкции для AI-агента
 ├── docs/                        ← документация проекта
 │   ├── vision.md                ← видение продукта
@@ -33,7 +34,7 @@ java-backend-learning/
     └── src/
         ├── main/java/com/example/moysklad/api/
         │   ├── MoyskladApiApplication.java
-        │   ├── client/          ← MoyskladClient, Remap-DTO
+        │   ├── client/          ← Remap-клиенты (каталог, остатки, заказы) и Remap-DTO
         │   ├── config/          ← свойства, CorrelationIdFilter
         │   ├── controller/      ← REST-контроллеры, GlobalExceptionHandler
         │   ├── dto/             ← внутренние DTO (records)
@@ -80,7 +81,12 @@ cd moysklad-api
 
 ## Как запустить
 
-Приложению нужен токен МойСклад — см. раздел «Переменные окружения».
+Приложению нужен токен МойСклад — см. раздел «Переменные окружения». Скопируйте шаблон
+и заполните значения:
+
+```bash
+cp .env.example .env        # Windows: Copy-Item .env.example .env
+```
 
 ### Способ 1: через Maven (рекомендуется)
 
@@ -115,10 +121,11 @@ java -jar target/moysklad-api-1.1.0.jar --spring.profiles.active=dev
 docker compose up -d --build
 ```
 
-Поднимается REST API на порту `8080` и MCP-сервер по stdio. Compose читает `.env` из корня
+Поднимается REST API на порту `8080` и контейнер MCP. Compose читает `.env` из корня
 репозитория — обязателен `MOYSKLAD_TOKEN`. Проверка: `curl http://localhost:8080/health` → `ok`.
-MCP-сервер запускается отдельно (`docker compose run --rm mcp`), остановка стека —
-`docker compose down`. Подробности — в [docs/operations.md](docs/operations.md).
+MCP общается по stdio, поэтому для подключения агента запускайте его отдельно:
+`docker compose run --rm mcp`. Остановка стека — `docker compose down`.
+Подробности — в [docs/operations.md](docs/operations.md).
 
 ### Профили
 
@@ -403,12 +410,14 @@ moysklad:
 
 ## Отчёт по проекту
 
-Исторический отчёт за Sprint 1–5 — в [REPORT.md](REPORT.md). Актуальное состояние —
-README, [docs/test-plan.md](docs/test-plan.md) и [docs/backlog.md](docs/backlog.md).
+Итоговый отчёт по практике — в [REPORT.md](REPORT.md): цель, хронология спринтов, процессы
+(ветки, PR, DoD), итоговый результат и ссылки на артефакты. Текущее состояние — README,
+[docs/test-plan.md](docs/test-plan.md) и [docs/backlog.md](docs/backlog.md).
 
 ## Переменные окружения
 
 Токен МойСклад хранится **только** в `.env` в корне репозитория (рядом с `README.md`); файл добавлен в `.gitignore`.
+Шаблон без секретов — [.env.example](.env.example): скопируйте его в `.env` и заполните значения.
 
 ```
 MOYSKLAD_TOKEN=ваш_токен_без_кавычек

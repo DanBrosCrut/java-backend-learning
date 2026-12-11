@@ -42,8 +42,13 @@ release.properties
 Thumbs.db
 
 #opencode
-.env.example
 .env
 *.env
 opencode.jsonc
 .fake
+
+# Python (mcp-server)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
