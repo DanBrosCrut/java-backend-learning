@@ -1,10 +1,12 @@
 package com.example.moysklad.api.controller;
 
 import com.example.moysklad.api.dto.CreateOrderRequest;
+import com.example.moysklad.api.dto.OrderDetailsResponse;
 import com.example.moysklad.api.dto.OrderResponse;
 import com.example.moysklad.api.dto.OrderValidationRequest;
 import com.example.moysklad.api.dto.OrderValidationResponse;
 import com.example.moysklad.api.exception.MoyskladApiException;
+import com.example.moysklad.api.exception.OrderNotFoundException;
 import com.example.moysklad.api.exception.OrderValidationFailedException;
 import com.example.moysklad.api.service.OrderService;
 import com.example.moysklad.api.service.OrderValidationService;
@@ -23,6 +25,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +52,43 @@ class OrderControllerTest {
                 .standaloneSetup(new OrderController(orderValidationService, orderService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    @Test
+    void shouldReturnOrder_whenOrderExists() throws Exception {
+        when(orderService.get("order-1")).thenReturn(new OrderDetailsResponse(
+                "order-1", "003", new BigDecimal("113184.00"), true, "Новый",
+                "2026-12-11 02:44:43.463",
+                List.of(new OrderDetailsResponse.Position(
+                        PRODUCT_ID, new BigDecimal("2"), new BigDecimal("44249.23")))));
+
+        mockMvc.perform(get("/api/orders/order-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("order-1"))
+                .andExpect(jsonPath("$.name").value("003"))
+                .andExpect(jsonPath("$.sum").value(113184.00))
+                .andExpect(jsonPath("$.applicable").value(true))
+                .andExpect(jsonPath("$.status").value("Новый"))
+                .andExpect(jsonPath("$.positions[0].productId").value(PRODUCT_ID))
+                .andExpect(jsonPath("$.positions[0].quantity").value(2));
+    }
+
+    @Test
+    void shouldReturnNotFound_whenOrderDoesNotExist() throws Exception {
+        when(orderService.get("missing")).thenThrow(new OrderNotFoundException("missing"));
+
+        mockMvc.perform(get("/api/orders/missing"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
+    }
+
+    @Test
+    void shouldReturnBadGateway_whenOrderReadFails() throws Exception {
+        when(orderService.get("order-1")).thenThrow(new MoyskladApiException("upstream down"));
+
+        mockMvc.perform(get("/api/orders/order-1"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("MOYSKLAD_ERROR"));
     }
 
     @Test

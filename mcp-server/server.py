@@ -9,6 +9,7 @@ passes the full list of positions to validate_order/create_order.
 
 import os
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from fastmcp import FastMCP
@@ -111,6 +112,17 @@ def create_order(positions: list[dict]) -> dict:
     and no order is created.
     """
     return _call("POST", "/api/orders", json={"positions": positions})
+
+
+@mcp.tool()
+def get_order(order_id: str) -> dict:
+    """Returns a customer order stored in MoySklad by its UUID.
+
+    Mirrors GET /api/orders/{id}. The response contains the order number, sum,
+    state, creation timestamp and positions (productId, quantity, price).
+    An unknown ID returns ORDER_NOT_FOUND.
+    """
+    return _call("GET", f"/api/orders/{quote(order_id, safe='')}")
 
 
 if __name__ == "__main__":

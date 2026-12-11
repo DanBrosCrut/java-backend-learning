@@ -31,7 +31,7 @@ stateless**: товары, цены и остатки — источник ис�
    в МойСклад: `POST /api/orders` (Sprint 8). При нехватке остатка — `409`, заказ
    не создаётся.
 5. **Чтение заказа** — клиент проверяет результат по идентификатору:
-   `GET /api/orders/{id}` (состав, количество, суммы, статус; Sprint 8, далее).
+   `GET /api/orders/{id}` (состав, количество, суммы, статус).
 
 Это целевой сценарий проекта целиком: от просмотра витрины до подтверждённого заказа
 в учебном аккаунте МойСклад.
@@ -74,8 +74,8 @@ API: он ходит по HTTP в наш REST (`http://localhost:8080/api/...`) 
 ### Реализованные инструменты
 
 Инструменты реализованы в отдельном приложении `mcp-server/`: `get_catalog`, `get_config`,
-`check_availability`, `validate_order`, `create_order` (см. `mcp-server/README.md`);
-`get_order` — после `GET /api/orders/{id}`.
+`check_availability`, `validate_order`, `create_order`, `get_order`
+(см. `mcp-server/README.md`).
 
 Корзина — **не инструмент MCP**: агент держит позиции в собственном контексте между
 ходами и передаёт их в `validate_order`/`create_order` списком.

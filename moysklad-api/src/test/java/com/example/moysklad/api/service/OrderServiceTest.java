@@ -3,18 +3,25 @@ package com.example.moysklad.api.service;
 import com.example.moysklad.api.client.MoyskladClient;
 import com.example.moysklad.api.client.dto.RemapAssortmentResponse;
 import com.example.moysklad.api.client.dto.RemapAssortmentRow;
+import com.example.moysklad.api.client.dto.RemapCustomerOrderDetailsDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderResponseDto;
+import com.example.moysklad.api.client.dto.RemapMetaDto;
+import com.example.moysklad.api.client.dto.RemapMetaRefDto;
 import com.example.moysklad.api.client.dto.RemapOrderPositionDto;
+import com.example.moysklad.api.client.dto.RemapOrderPositionRow;
 import com.example.moysklad.api.client.dto.RemapPriceType;
 import com.example.moysklad.api.client.dto.RemapSalePrice;
+import com.example.moysklad.api.client.dto.RemapStateDto;
 import com.example.moysklad.api.config.MoyskladProperties;
 import com.example.moysklad.api.config.OrderProperties;
 import com.example.moysklad.api.dto.CreateOrderRequest;
+import com.example.moysklad.api.dto.OrderDetailsResponse;
 import com.example.moysklad.api.dto.OrderResponse;
 import com.example.moysklad.api.dto.OrderValidationRequest;
 import com.example.moysklad.api.dto.OrderValidationResponse;
 import com.example.moysklad.api.exception.OrderConfigurationException;
+import com.example.moysklad.api.exception.OrderNotFoundException;
 import com.example.moysklad.api.exception.OrderValidationFailedException;
 import com.example.moysklad.api.mapper.CustomerOrderMapper;
 import com.example.moysklad.api.mapper.ProductMapper;
@@ -27,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -156,6 +164,45 @@ class OrderServiceTest {
         assertThat(captor.getValue().positions()).singleElement()
                 .extracting(RemapOrderPositionDto::price)
                 .satisfies(price -> assertThat((BigDecimal) price).isEqualByComparingTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    void shouldThrowOrderNotFound_whenOrderDoesNotExist() {
+        when(moyskladClient.findCustomerOrder("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> orderService.get("missing"))
+                .isInstanceOf(OrderNotFoundException.class)
+                .hasMessageContaining("missing");
+
+        verify(moyskladClient, never()).getCustomerOrderPositions(any());
+    }
+
+    @Test
+    void shouldReturnOrderDetails_whenOrderExists() {
+        when(moyskladClient.findCustomerOrder("order-1")).thenReturn(Optional.of(
+                new RemapCustomerOrderDetailsDto(
+                        "order-1", "003", new BigDecimal("113184.00"), true,
+                        "2026-12-11 02:44:43.463", new RemapStateDto("Новый"))));
+        when(moyskladClient.getCustomerOrderPositions("order-1")).thenReturn(List.of(
+                new RemapOrderPositionRow(
+                        new BigDecimal("2"),
+                        new BigDecimal("44249.23"),
+                        new RemapMetaRefDto(new RemapMetaDto(
+                                BASE_URL + "/entity/product/" + PRODUCT_ID,
+                                "product",
+                                "application/json")))));
+
+        OrderDetailsResponse details = orderService.get("order-1");
+
+        assertThat(details.name()).isEqualTo("003");
+        assertThat(details.sum()).isEqualByComparingTo("113184.00");
+        assertThat(details.applicable()).isTrue();
+        assertThat(details.status()).isEqualTo("Новый");
+        assertThat(details.positions()).singleElement().satisfies(position -> {
+            assertThat(position.productId()).isEqualTo(PRODUCT_ID);
+            assertThat(position.quantity()).isEqualByComparingTo("2");
+            assertThat(position.price()).isEqualByComparingTo("44249.23");
+        });
     }
 
     private static CreateOrderRequest request(String productId, int quantity) {

@@ -2,8 +2,11 @@ package com.example.moysklad.api.client;
 
 import com.example.moysklad.api.client.dto.RemapAssortmentResponse;
 import com.example.moysklad.api.client.dto.RemapAssortmentRow;
+import com.example.moysklad.api.client.dto.RemapCustomerOrderDetailsDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDto;
+import com.example.moysklad.api.client.dto.RemapCustomerOrderPositionsResponse;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderResponseDto;
+import com.example.moysklad.api.client.dto.RemapOrderPositionRow;
 import com.example.moysklad.api.client.dto.RemapStockCurrentRow;
 import com.example.moysklad.api.config.MoyskladProperties;
 import com.example.moysklad.api.exception.MoyskladApiException;
@@ -42,8 +45,10 @@ public class MoyskladClient {
     private static final Logger log = LoggerFactory.getLogger(MoyskladClient.class);
 
     private static final String ASSORTMENT_PATH = "/entity/assortment";
+    private static final String CUSTOMER_ORDER_PATH = "/entity/customerorder";
     private static final String STOCK_CURRENT_PATH = "/report/stock/all/current";
     private static final String STOCK_TYPE_STOCK = "stock";
+    private static final int ORDER_POSITIONS_LIMIT = 1000;
 
     /**
      * Remap interprets {@code changedSince} in the account timezone; the integration assumes the default
@@ -139,7 +144,7 @@ public class MoyskladClient {
     public RemapCustomerOrderResponseDto createCustomerOrder(RemapCustomerOrderDto order) {
         try {
             return restClient.post()
-                    .uri("/entity/customerorder")
+                    .uri(CUSTOMER_ORDER_PATH)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(order)
                     .retrieve()
@@ -153,6 +158,66 @@ public class MoyskladClient {
                             + ex.getStatusCode().value() + ": " + details,
                     ex);
         }
+    }
+
+    /**
+     * Fetches a customer order by ID with its state expanded ({@code GET /entity/customerorder/{id}}).
+     *
+     * @param id the order UUID in MoySklad
+     * @return the order, or empty when MoySklad responds with 404
+     * @throws MoyskladApiException when the request fails with any other HTTP error
+     */
+    public Optional<RemapCustomerOrderDetailsDto> findCustomerOrder(String id) {
+        try {
+            return Optional.ofNullable(restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path(CUSTOMER_ORDER_PATH + "/{id}")
+                            .queryParam("expand", "state")
+                            .build(id))
+                    .retrieve()
+                    .body(RemapCustomerOrderDetailsDto.class));
+        } catch (HttpStatusCodeException ex) {
+            if (ex.getStatusCode().value() == 404) {
+                log.warn("MoySklad customer order {} not found", id);
+                return Optional.empty();
+            }
+            throw orderRequestException("customer order request", ex, id);
+        }
+    }
+
+    /**
+     * Fetches the positions of a customer order ({@code GET /entity/customerorder/{id}/positions}).
+     *
+     * @param id the order UUID in MoySklad
+     * @return the order positions; empty when the order has no positions
+     * @throws MoyskladApiException when the request fails with an HTTP error
+     */
+    public List<RemapOrderPositionRow> getCustomerOrderPositions(String id) {
+        try {
+            RemapCustomerOrderPositionsResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path(CUSTOMER_ORDER_PATH + "/{id}/positions")
+                            .queryParam("limit", ORDER_POSITIONS_LIMIT)
+                            .build(id))
+                    .retrieve()
+                    .body(RemapCustomerOrderPositionsResponse.class);
+            return Optional.ofNullable(response)
+                    .map(RemapCustomerOrderPositionsResponse::rows)
+                    .orElseGet(List::of);
+        } catch (HttpStatusCodeException ex) {
+            throw orderRequestException("customer order positions request", ex, id);
+        }
+    }
+
+    private static MoyskladApiException orderRequestException(String request, HttpStatusCodeException ex,
+                                                              String id) {
+        String details = errorDetails(ex);
+        log.error("MoySklad {} failed for order {} with status {}: {}",
+                request, id, ex.getStatusCode().value(), details);
+        return new MoyskladApiException(
+                "MoySklad " + request + " failed for order " + id
+                        + " with status " + ex.getStatusCode().value() + ": " + details,
+                ex);
     }
 
     private List<RemapStockCurrentRow> fetchCurrentStocks(Instant changedSince) {

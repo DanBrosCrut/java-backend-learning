@@ -3,14 +3,18 @@ package com.example.moysklad.api.service;
 import com.example.moysklad.api.client.MoyskladClient;
 import com.example.moysklad.api.client.dto.RemapAssortmentResponse;
 import com.example.moysklad.api.client.dto.RemapAssortmentRow;
+import com.example.moysklad.api.client.dto.RemapCustomerOrderDetailsDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderResponseDto;
+import com.example.moysklad.api.client.dto.RemapOrderPositionRow;
 import com.example.moysklad.api.config.OrderProperties;
 import com.example.moysklad.api.dto.CreateOrderRequest;
+import com.example.moysklad.api.dto.OrderDetailsResponse;
 import com.example.moysklad.api.dto.OrderResponse;
 import com.example.moysklad.api.dto.OrderValidationRequest;
 import com.example.moysklad.api.dto.OrderValidationResponse;
 import com.example.moysklad.api.exception.OrderConfigurationException;
+import com.example.moysklad.api.exception.OrderNotFoundException;
 import com.example.moysklad.api.exception.OrderValidationFailedException;
 import com.example.moysklad.api.mapper.CustomerOrderMapper;
 import org.springframework.stereotype.Service;
@@ -87,8 +91,21 @@ public class OrderService {
         return customerOrderMapper.toResponse(created);
     }
 
-    private static OrderValidationRequest toValidationRequest(CreateOrderRequest request) {
-        List<OrderValidationRequest.Position> positions = request.positions().stream()
+    /**
+     * Reads a customer order from MoySklad with its positions and state.
+     *
+     * @param id the order UUID in MoySklad
+     * @return the stored order
+     * @throws OrderNotFoundException when MoySklad has no order with the given ID
+     */
+    public OrderDetailsResponse get(String id) {
+        RemapCustomerOrderDetailsDto order = moyskladClient.findCustomerOrder(id)
+                .orElseThrow(() -> new OrderNotFoundException(id));
+        List<RemapOrderPositionRow> positions = moyskladClient.getCustomerOrderPositions(id);
+        return customerOrderMapper.toDetails(order, positions);
+    }
+
+    private static OrderValidationRequest toValidationRequest(CreateOrderRequest request) {        List<OrderValidationRequest.Position> positions = request.positions().stream()
                 .map(position -> new OrderValidationRequest.Position(position.productId(), position.quantity()))
                 .toList();
         return new OrderValidationRequest(positions);

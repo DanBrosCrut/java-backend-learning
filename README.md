@@ -314,6 +314,34 @@ curl -X POST "http://localhost:8080/api/orders" \
 - Цена позиции берётся из первого типа цены витрины; без цены — `0`.
 - Для создания заказа нужны `MOYSKLAD_ORDER_ORGANIZATION_ID` и `MOYSKLAD_ORDER_AGENT_ID` (см. «Конфигурация»).
 
+### GET /api/orders/{id}
+
+Возвращает заказ покупателя из МойСклад: номер, сумму, статус, дату создания и позиции.
+
+```bash
+curl "http://localhost:8080/api/orders/<uuid-заказа>"
+```
+
+Ответ `200 OK`:
+
+```json
+{
+  "id": "<uuid-заказа>",
+  "name": "003",
+  "sum": 113184.00,
+  "applicable": true,
+  "status": "Новый",
+  "created": "2026-12-11 02:44:43.463",
+  "positions": [
+    {"productId": "<uuid-товара>", "quantity": 2, "price": 44249.23}
+  ]
+}
+```
+
+- Неизвестный id → `404 ORDER_NOT_FOUND`.
+- `status` — человекочитаемое имя состояния заказа; `null`, если состояние не задано.
+- `created` — время создания в часовом поясе аккаунта МойСклад.
+
 ### Формат ошибок
 
 Все ошибки возвращаются в едином виде:
@@ -325,7 +353,7 @@ curl -X POST "http://localhost:8080/api/orders" \
 }
 ```
 
-Коды: `INVALID_CATALOG_OPTION`, `INVALID_PAGINATION`, `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `ORDER_VALIDATION_FAILED` (409), `INTERNAL_ERROR`, `ORDER_CONFIGURATION_ERROR` (500), `MOYSKLAD_ERROR` (502).
+Коды: `INVALID_CATALOG_OPTION`, `INVALID_PAGINATION`, `VALIDATION_ERROR` (400), `NOT_FOUND`, `ORDER_NOT_FOUND` (404), `ORDER_VALIDATION_FAILED` (409), `INTERNAL_ERROR`, `ORDER_CONFIGURATION_ERROR` (500), `MOYSKLAD_ERROR` (502).
 
 ## Конфигурация
 
@@ -407,7 +435,7 @@ ID берутся из МойСклад: организация — `/entity/org
 
 Отдельное приложение `mcp-server/` (Python + FastMCP) — MCP-обёртка над REST API без
 бизнес-логики: инструменты каталога, остатков и заказов (`get_catalog`, `get_config`,
-`check_availability`, `validate_order`, `create_order`). Запуск и список инструментов —
+`check_availability`, `validate_order`, `create_order`, `get_order`). Запуск и список инструментов —
 в [mcp-server/README.md](mcp-server/README.md).
 
 Альтернативный запуск через Compose — `docker compose run --rm mcp` (подробности в

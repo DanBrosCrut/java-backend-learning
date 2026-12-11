@@ -16,6 +16,7 @@ Spring Boot API (`http://localhost:8080/api/...`), контракты и оши�
 | `check_availability` | `POST /api/availability` | проверка остатков по позициям (`{"id", "quantity"}`) |
 | `validate_order` | `POST /api/orders/validate` | проверка заказа без создания (`{"productId", "quantity"}`) |
 | `create_order` | `POST /api/orders` | создание заказа в МойСклад; побочный эффект — реальный заказ |
+| `get_order` | `GET /api/orders/{id}` | заказ по UUID: номер, сумма, статус, дата, позиции |
 
 Формат позиций:
 
@@ -64,9 +65,5 @@ python server.py
 ## Ошибки
 
 Ошибки REST приходят в том же виде, что и у API: `code` + `message` из `ErrorResponse`
-(например, `VALIDATION_ERROR`, `ORDER_VALIDATION_FAILED`, `MOYSKLAD_ERROR`).
+(например, `VALIDATION_ERROR`, `ORDER_VALIDATION_FAILED`, `ORDER_NOT_FOUND`, `MOYSKLAD_ERROR`).
 Если API недоступен, инструмент возвращает ошибку с текстом `Storefront API is unreachable`.
-
-## Планы
-
-- `get_order` (`GET /api/orders/{id}`) — после реализации эндпоинта чтения заказа в Sprint 8.
