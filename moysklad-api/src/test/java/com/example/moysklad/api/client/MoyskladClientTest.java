@@ -2,11 +2,13 @@ package com.example.moysklad.api.client;
 
 import com.example.moysklad.api.client.dto.RemapAssortmentResponse;
 import com.example.moysklad.api.client.dto.RemapAssortmentRow;
+import com.example.moysklad.api.client.dto.RemapCustomerOrderDetailsDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderResponseDto;
 import com.example.moysklad.api.client.dto.RemapMetaDto;
 import com.example.moysklad.api.client.dto.RemapMetaRefDto;
 import com.example.moysklad.api.client.dto.RemapOrderPositionDto;
+import com.example.moysklad.api.client.dto.RemapOrderPositionRow;
 import com.example.moysklad.api.client.dto.RemapStockCurrentRow;
 import com.example.moysklad.api.config.MoyskladProperties;
 import com.example.moysklad.api.exception.MoyskladApiException;
@@ -21,6 +23,7 @@ import org.springframework.web.client.RestClient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -255,8 +258,57 @@ class MoyskladClientTest {
     }
 
     @Test
-    void getCurrentStocks_ignoresFieldsNotRequestedByStockType() {
-        server.expect(requestTo(BASE_URL + "/report/stock/all/current?stockType=stock"))
+    void findCustomerOrder_returnsOrderWithState_whenFound() {
+        server.expect(requestTo(BASE_URL + "/entity/customerorder/order-1?expand=state"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"id":"order-1","name":"003","sum":113184.0,"applicable":true,
+                         "created":"2026-12-11 02:44:43.463","state":{"name":"Новый"}}
+                        """, MediaType.APPLICATION_JSON));
+
+        Optional<RemapCustomerOrderDetailsDto> order = client(1000).findCustomerOrder("order-1");
+
+        assertThat(order).isPresent();
+        RemapCustomerOrderDetailsDto details = order.orElseThrow();
+        assertThat(details.name()).isEqualTo("003");
+        assertThat(details.applicable()).isTrue();
+        assertThat(details.state().name()).isEqualTo("Новый");
+        server.verify();
+    }
+
+    @Test
+    void findCustomerOrder_returnsEmpty_whenNotFound() {
+        server.expect(requestTo(BASE_URL + "/entity/customerorder/missing?expand=state"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("""
+                                {"errors":[{"code":1021,"error":"not found"}]}
+                                """));
+
+        assertThat(client(1000).findCustomerOrder("missing")).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void getCustomerOrderPositions_mapsRows() {
+        server.expect(requestTo(BASE_URL + "/entity/customerorder/order-1/positions?limit=1000"))
+                .andRespond(withSuccess("""
+                        {"rows":[{"quantity":2.0,"price":44249.23,"assortment":{"meta":{
+                          "href":"https://api.moysklad.ru/api/remap/1.2/entity/product/p-1",
+                          "type":"product","mediaType":"application/json"}}}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<RemapOrderPositionRow> rows = client(1000).getCustomerOrderPositions("order-1");
+
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.quantity()).isEqualByComparingTo("2");
+            assertThat(row.price()).isEqualByComparingTo("44249.23");
+        });
+        server.verify();
+    }
+
+    @Test
+    void getCurrentStocks_ignoresFieldsNotRequestedByStockType() {        server.expect(requestTo(BASE_URL + "/report/stock/all/current?stockType=stock"))
                 .andRespond(withSuccess("""
                         [{"assortmentId":"1","stock":3,"reserve":1,"inTransit":2,"quantity":0}]
                         """, MediaType.APPLICATION_JSON));

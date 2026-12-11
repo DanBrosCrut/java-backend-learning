@@ -5,6 +5,7 @@ import com.example.moysklad.api.exception.InvalidCatalogOptionException;
 import com.example.moysklad.api.exception.InvalidPaginationException;
 import com.example.moysklad.api.exception.MoyskladApiException;
 import com.example.moysklad.api.exception.OrderConfigurationException;
+import com.example.moysklad.api.exception.OrderNotFoundException;
 import com.example.moysklad.api.exception.OrderValidationFailedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,6 +104,19 @@ public class GlobalExceptionHandler {
         log.error("Order creation is not configured: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ErrorResponse("ORDER_CONFIGURATION_ERROR", ex.getMessage()));
+    }
+
+    /**
+     * Handles a request for an order that does not exist in MoySklad.
+     *
+     * @param ex the exception carrying the unknown order ID
+     * @return a 404 response with a consistent error body
+     */
+    @ExceptionHandler(OrderNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleOrderNotFoundException(OrderNotFoundException ex) {
+        log.warn("Order not found: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse("ORDER_NOT_FOUND", ex.getMessage()));
     }
 
     /**

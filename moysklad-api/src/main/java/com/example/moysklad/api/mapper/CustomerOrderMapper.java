@@ -1,19 +1,24 @@
 package com.example.moysklad.api.mapper;
 
 import com.example.moysklad.api.client.dto.RemapAssortmentRow;
+import com.example.moysklad.api.client.dto.RemapCustomerOrderDetailsDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderDto;
 import com.example.moysklad.api.client.dto.RemapCustomerOrderResponseDto;
 import com.example.moysklad.api.client.dto.RemapMetaDto;
 import com.example.moysklad.api.client.dto.RemapMetaRefDto;
 import com.example.moysklad.api.client.dto.RemapOrderPositionDto;
+import com.example.moysklad.api.client.dto.RemapOrderPositionRow;
+import com.example.moysklad.api.client.dto.RemapStateDto;
 import com.example.moysklad.api.config.MoyskladProperties;
 import com.example.moysklad.api.dto.CreateOrderRequest;
+import com.example.moysklad.api.dto.OrderDetailsResponse;
 import com.example.moysklad.api.dto.OrderResponse;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Maps the public order DTOs to the Remap customer order payload and back.
@@ -86,6 +91,41 @@ public class CustomerOrderMapper {
      */
     public OrderResponse toResponse(RemapCustomerOrderResponseDto created) {
         return new OrderResponse(created.id(), created.name(), created.sum());
+    }
+
+    /**
+     * Maps a stored Remap customer order and its positions to the public response.
+     *
+     * @param order     the order read from MoySklad
+     * @param positions the order positions
+     * @return the public order details
+     */
+    public OrderDetailsResponse toDetails(RemapCustomerOrderDetailsDto order,
+                                          List<RemapOrderPositionRow> positions) {
+        List<OrderDetailsResponse.Position> mappedPositions = positions.stream()
+                .map(row -> new OrderDetailsResponse.Position(
+                        productId(row.assortment()).orElse(null),
+                        row.quantity(),
+                        row.price()))
+                .toList();
+        return new OrderDetailsResponse(
+                order.id(),
+                order.name(),
+                order.sum(),
+                Boolean.TRUE.equals(order.applicable()),
+                Optional.ofNullable(order.state())
+                        .map(RemapStateDto::name)
+                        .orElse(null),
+                order.created(),
+                mappedPositions);
+    }
+
+    private static Optional<String> productId(RemapMetaRefDto assortment) {
+        return Optional.ofNullable(assortment)
+                .map(RemapMetaRefDto::meta)
+                .map(RemapMetaDto::href)
+                .filter(href -> href.contains("/"))
+                .map(href -> href.substring(href.lastIndexOf('/') + 1));
     }
 
     private RemapMetaRefDto meta(String type, String id) {

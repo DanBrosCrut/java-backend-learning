@@ -351,6 +351,7 @@ curl -X POST "http://localhost:8080/api/orders" -H "Content-Type: application/js
 4. Инструмент `check_availability` по выбранным позициям.
 5. Инструмент `validate_order` по корзине.
 6. Инструмент `create_order` — только если проверка прошла.
+7. Инструмент `get_order` — чтение созданного заказа по id.
 
 **Ожидание:** данные и ошибки инструментов совпадают с REST (`ErrorResponse` `code`/`message`);
 `create_order` — побочный эффект: реальный заказ в МойСклад (как в UC-08). При нехватке
@@ -364,6 +365,26 @@ curl "http://localhost:8080/api/products?q=машин&inStockOnly=true&size=5"
 curl -X POST "http://localhost:8080/api/availability" -H "Content-Type: application/json" -d '{"positions":[{"id":"<uuid-товара>","quantity":1}]}'
 curl -X POST "http://localhost:8080/api/orders/validate" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":1}]}'
 curl -X POST "http://localhost:8080/api/orders" -H "Content-Type: application/json" -d '{"positions":[{"productId":"<uuid-товара>","quantity":1}]}'
+curl "http://localhost:8080/api/orders/<uuid-заказа>"
+```
+
+### UC-10 — Чтение заказа (GET /api/orders/{id})
+
+**Цель:** показать чтение созданного заказа и `404` для неизвестного id.
+
+**Шаги:**
+1. Создать заказ (`POST /api/orders`) или взять id существующего.
+2. `GET /api/orders/{id}`.
+3. `GET /api/orders/<несуществующий-uuid>`.
+
+**Ожидание:** шаг 2 — `200` с `id`, `name`, `sum`, `applicable`, `status`, `created`
+и `positions` (productId, quantity, price); позиции и сумма совпадают с созданными.
+Шаг 3 — `404 ORDER_NOT_FOUND`.
+
+**Как воспроизвести:**
+```bash
+curl "http://localhost:8080/api/orders/<uuid-заказа>"
+curl -i "http://localhost:8080/api/orders/00000000-0000-0000-0000-000000000000"
 ```
 
 ## Негативные сценарии (чек-лист)
